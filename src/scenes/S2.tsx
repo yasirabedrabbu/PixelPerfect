@@ -1,130 +1,80 @@
 import React from 'react';
-import {AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
-import {C, H, W} from '../theme';
-import {CL, DuckCrop, GlitchText, Sfx, Slam, Txt, pop, prog, shake, useCue, FONT} from '../fx';
+import {AbsoluteFill} from 'remotion';
+import {C} from '../theme';
+import {Sfx, Txt, prog, shake, useCue, useFrame} from '../fx';
+import {Character} from '../Character';
+import {ChatTakeover, HeadlineStack} from '../effects';
 
-const Bubble: React.FC<{side: 'l' | 'r'; at: number; text: string; typingFor?: number; accent?: boolean; y: number}> = ({
-  side,
-  at,
-  text,
-  typingFor = 14,
-  accent,
-  y,
-}) => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const s = pop(frame, fps, at, 13);
-  const typing = frame >= at && frame < at + typingFor;
-  const shown = frame >= at + typingFor;
-  const sh = text === 'Be honest.' ? shake(frame, at + typingFor + 2, 14, 7) : {x: 0, y: 0};
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        top: y,
-        left: side === 'l' ? 70 : undefined,
-        right: side === 'r' ? 70 : undefined,
-        transform: `scale(${s}) translate(${sh.x}px, ${sh.y}px)`,
-        transformOrigin: side === 'l' ? 'left bottom' : 'right bottom',
-        background: accent ? C.orange : '#1d1d20',
-        border: accent ? 'none' : `2px solid ${C.line}`,
-        borderRadius: 40,
-        borderBottomLeftRadius: side === 'l' ? 8 : 40,
-        borderBottomRightRadius: side === 'r' ? 8 : 40,
-        padding: '28px 44px',
-        maxWidth: 760,
-        boxShadow: accent ? '0 0 60px rgba(220,83,44,0.55)' : 'none',
-      }}
-    >
-      {typing && (
-        <div style={{display: 'flex', gap: 12, padding: '10px 6px'}}>
-          {[0, 1, 2].map((i) => (
-            <div key={i} style={{width: 20, height: 20, borderRadius: 10, background: C.dim, opacity: 0.4 + 0.6 * Math.abs(Math.sin((frame - at) / 3 - i * 0.8))}} />
-          ))}
-        </div>
-      )}
-      {shown && <Txt size={54} weight={800} align="left">{text}</Txt>}
-    </div>
-  );
-};
-
-// Part 2: thesis + chat
 export const S2: React.FC = () => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
+  const f = useFrame();
   const really = useCue('really');
   const thesis = useCue('thesis');
   const think = useCue('think');
   const honest = useCue('honest');
 
-  const duckZoom = interpolate(frame, [0, think], [2.1, 2.7], CL);
-  const chatOn = prog(frame, think - 8, 10);
-  const strike = prog(frame, really - 12, 8);
-  const hundredOut = 1 - prog(frame, thesis - 4, 6);
-  const reallyOut = 1 - prog(frame, thesis - 2, 6);
-  const sh = shake(frame, really, 12, 18);
-  const thesisOut = 1 - prog(frame, think - 8, 8);
+  const strike = prog(f, really, 8);
+  const sh = shake(f, really, 12, 14);
+  const partA = 1 - prog(f, thesis - 6, 10);
+  const partB = prog(f, thesis - 4, 10) * (1 - prog(f, think - 8, 10));
+  const chat = prog(f, think - 6, 12);
+  const hs = shake(f, honest, 14, 10);
 
   return (
     <AbsoluteFill>
-      <Sfx at={2} name="glitch" volume={0.4} />
-      <Sfx at={really - 12} name="strike" volume={0.45} />
-      <Sfx at={really} name="hit" volume={0.8} />
-      <Sfx at={thesis} name="whoosh" volume={0.5} />
+      <Sfx at={0} name="hit" volume={0.5} />
+      <Sfx at={really} name="strike" volume={0.6} />
       <Sfx at={think} name="pop" volume={0.5} />
-      <Sfx at={think + 40} name="pop" volume={0.5} />
       <Sfx at={honest} name="hit" volume={0.5} />
 
-      <AbsoluteFill style={{opacity: 1 - chatOn * 0.82, transform: `translate(${sh.x}px, ${sh.y}px)`}}>
-        <DuckCrop w={W} h={H} fx={0.52} fy={0.36} zoom={duckZoom} style={{filter: 'brightness(0.62) saturate(1.2)'}} />
-        <AbsoluteFill style={{background: 'linear-gradient(180deg, rgba(0,0,0,0.65), rgba(120,0,0,0.15) 40%, rgba(0,0,0,0.8))'}} />
+      {/* A: 100% pixel perfect -> "Really?" */}
+      <AbsoluteFill style={{opacity: partA, transform: `translate(${sh.x}px, ${sh.y}px)`}}>
+        <div style={{position: 'absolute', top: 170, left: 0, right: 0}}>
+          <HeadlineStack size={150} lines={[{t: '100%', at: 0, color: C.orange}, {t: 'PIXEL', at: 6}, {t: 'PERFECT.', at: 12}]} />
+          <div style={{position: 'absolute', left: 120, right: 120, top: 330, height: 16, background: '#FF2D55', transform: `scaleX(${strike}) rotate(-4deg)`, transformOrigin: 'left', boxShadow: '0 0 30px #FF2D55'}} />
+        </div>
+        <div style={{position: 'absolute', top: 730, left: 0, right: 0, display: 'flex', justifyContent: 'center'}}>
+          <Character size={520} poses={[{at: 0, pose: 'point'}, {at: really, pose: 'shrug'}]} mood={f < really ? 'neutral' : 'wow'} look={f < really ? -0.6 : 0} />
+        </div>
+        <div style={{position: 'absolute', top: 700, right: 90, padding: '18px 34px', borderRadius: 30, background: C.white, opacity: prog(f, really, 6), transform: `scale(${0.6 + prog(f, really, 8) * 0.4}) rotate(6deg)`}}>
+          <Txt size={64} weight={900} color="#121722">Really?</Txt>
+        </div>
       </AbsoluteFill>
 
-      {/* 100% pixel perfect + strike */}
-      <div style={{position: 'absolute', top: 210, left: 0, right: 0, opacity: hundredOut, transform: `scale(${1 + (1 - hundredOut) * 0.1})`}}>
-        <Slam at={4} size={190} color={C.white}>100%</Slam>
-        <GlitchText text="PIXEL PERFECT" size={96} amount={interpolate(frame, [0, 14], [1, 0], CL)} />
-        <div style={{position: 'absolute', left: 90, top: 330, height: 14, width: 900 * strike, background: C.red, boxShadow: '0 0 30px #ff2a2a'}} />
-      </div>
+      {/* B: thesis */}
+      <AbsoluteFill style={{opacity: partB, padding: '200px 80px'}}>
+        <Txt size={34} weight={800} color={C.orange} align="left" style={{letterSpacing: 6, marginBottom: 30}}>THE TRUTH</Txt>
+        <HeadlineStack
+          align="left"
+          size={104}
+          lines={[
+            {t: 'Pixel perfection', at: thesis},
+            {t: 'isn’t the best way', at: thesis + 8},
+            {t: 'to evaluate', at: thesis + 16},
+            {t: 'a fresher.', at: thesis + 30, color: C.orange},
+          ]}
+        />
+      </AbsoluteFill>
 
-      {/* really */}
-      <div style={{position: 'absolute', top: 760, left: 0, right: 0, opacity: reallyOut, transform: `translate(${sh.x}px, ${sh.y}px)`}}>
-        <Slam at={really} size={230} color={C.white} glow="rgba(224,22,15,0.9)">REALLY?</Slam>
-      </div>
-
-      {/* thesis stack */}
-      <div style={{position: 'absolute', top: 360, left: 0, right: 0, opacity: thesisOut}}>
-        <Txt size={34} weight={700} color={C.orange} style={{letterSpacing: 10, marginBottom: 24, opacity: prog(frame, thesis, 8)}}>THE TRUTH</Txt>
-        {[
-          ['PIXEL PERFECTION', C.white],
-          ["ISN'T THE BEST", C.white],
-          ['WAY TO EVALUATE', C.white],
-          ['A FRESHER.', C.red],
-        ].map(([line, col], i) => {
-          const p = prog(frame, thesis + 4 + i * 7, 14);
-          return (
-            <div key={line} style={{overflow: 'hidden', height: 128}}>
-              <div style={{transform: `translateY(${(1 - p) * 120}%)`, opacity: p}}>
-                <Txt size={102} weight={900} color={col as string} style={{textShadow: i === 3 ? '0 0 50px rgba(224,22,15,0.9)' : undefined}}>
-                  {line}
-                </Txt>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* chat takeover */}
-      <AbsoluteFill style={{opacity: chatOn, background: 'rgba(6,6,6,0.88)'}}>
-        <div style={{position: 'absolute', top: 130, left: 0, right: 0, opacity: prog(frame, think, 10)}}>
-          <Txt size={34} weight={700} color={C.dim} style={{letterSpacing: 6}}>● ● ●  A QUICK QUESTION</Txt>
+      {/* C: CHAT TAKEOVER */}
+      <AbsoluteFill style={{opacity: chat, transform: `translate(${hs.x}px, ${hs.y}px)`}}>
+        <div style={{position: 'absolute', top: 120, left: 60, right: 60, display: 'flex', alignItems: 'center', gap: 22, paddingBottom: 26, borderBottom: `2px solid ${C.line}`}}>
+          <div style={{width: 96, height: 96, borderRadius: 48, background: '#2a3344', overflow: 'hidden', display: 'flex', justifyContent: 'center'}}>
+            <div style={{marginTop: 4}}><Character size={110} mood="happy" seed="avatar" /></div>
+          </div>
+          <div>
+            <Txt size={40} weight={800} align="left">CoDesign Forge</Txt>
+            <Txt size={26} weight={600} color={C.green} align="left">● online</Txt>
+          </div>
         </div>
-        <Bubble side="l" at={think} text="Think back." typingFor={8} y={300} />
-        <Bubble side="l" at={think + 26} text="Was your first design perfect?" typingFor={20} y={520} />
-        <Bubble side="r" at={honest - 16} text="Be honest." typingFor={14} accent y={880} />
-        <div style={{position: 'absolute', top: 1100, left: 0, right: 0, opacity: prog(frame, honest + 14, 12)}}>
-          <Txt size={46} weight={700} color={C.dim}>Everyone says "no".</Txt>
-        </div>
+        <ChatTakeover
+          bottom={560}
+          msgs={[
+            {t: 'Think back. 🤔', at: think},
+            {t: 'Was your first design perfect?', at: think + 30},
+            {t: 'umm… define perfect 😅', at: honest - 26, me: true},
+            {t: 'Be honest.', at: honest},
+          ]}
+        />
       </AbsoluteFill>
     </AbsoluteFill>
   );

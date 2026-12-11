@@ -1,101 +1,99 @@
 import React from 'react';
-import {AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
-import {C, W} from '../theme';
-import {CL, DuckCrop, Sfx, Txt, pop, prog, useCue} from '../fx';
+import {AbsoluteFill, interpolate} from 'remotion';
+import {C} from '../theme';
+import {CL, EASE, Sfx, Txt, prog, useCue, useFrame} from '../fx';
+import {Character, Desk} from '../Character';
+import {BrollOverlay, GreenScreen, GrowthCurve, HeadlineStack, UiBar} from '../effects';
 
-const KPI = [128, 4.2, 38];
-const STEPS = [
-  {k: 'users', t: 'USERS FIRST', c: C.orange},
-  {k: 'problem', t: 'PROBLEM FIRST', c: '#ff8a4c'},
-  {k: 'pixels', t: 'THEN PIXELS', c: '#ffb36b'},
-  {k: 'code', t: 'THEN CODE', c: '#ffffff'},
-];
+/** The SaaS "set" that gets keyed in behind the character. */
+const DashboardSet: React.FC = () => {
+  const f = useFrame();
+  const kpi = [['MRR', '$48.2k'], ['Users', '12.4k'], ['Churn', '1.8%']];
+  return (
+    <AbsoluteFill style={{background: 'linear-gradient(160deg,#141A26,#0B0F17)'}}>
+      <div style={{position: 'absolute', top: 140, left: 50, right: 50, height: 760, borderRadius: 34, background: 'rgba(255,255,255,0.04)', border: `2px solid ${C.line}`, padding: 34, display: 'flex', gap: 26}}>
+        <div style={{width: 130, display: 'flex', flexDirection: 'column', gap: 18}}>
+          <div style={{height: 46, borderRadius: 12, background: C.orange}} />
+          {[0, 1, 2, 3, 4].map((i) => <UiBar key={i} w="100%" h={30} />)}
+        </div>
+        <div style={{flex: 1}}>
+          <div style={{display: 'flex', gap: 18}}>
+            {kpi.map(([l, v], i) => (
+              <div key={l} style={{flex: 1, padding: 20, borderRadius: 20, background: 'rgba(255,255,255,0.06)', opacity: prog(f, 4 + i * 4, 10)}}>
+                <Txt size={22} weight={600} color={C.dim} align="left">{l}</Txt>
+                <Txt size={40} weight={900} align="left">{v}</Txt>
+              </div>
+            ))}
+          </div>
+          <div style={{display: 'flex', alignItems: 'flex-end', gap: 14, height: 380, marginTop: 30}}>
+            {[0.4, 0.55, 0.48, 0.7, 0.62, 0.85, 0.95].map((h, i) => (
+              <div key={i} style={{flex: 1, borderRadius: 12, height: `${h * 100 * prog(f, 10 + i * 3, 16)}%`, background: i === 6 ? C.orange : 'rgba(255,255,255,0.2)'}} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
 
-// Part 6: bridge to founders and owners
 export const S6: React.FC = () => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
+  const f = useFrame();
   const founder = useCue('founder');
-  const cues = STEPS.map((s) => useCue(s.k));
+  const users = useCue('users');
+  const code = useCue('code');
+  const steps = ['users', 'problem', 'pixels', 'code'].map((k) => useCue(k));
+  const thinks = useCue('team');
 
-  const duckOut = 1 - prog(frame, 18, 18);
-  const dash = prog(frame, 14, 24);
-  const bars = [0.45, 0.7, 0.55, 0.9, 0.75, 1];
+  const gsOut = prog(f, thinks - 8, 10);
+  const curveIn = prog(f, thinks - 4, 12);
+  const p = interpolate(f, [users - 6, code + 24], [0, 1], {...CL, easing: EASE});
 
   return (
     <AbsoluteFill>
-      <Sfx at={0} name="whoosh" volume={0.45} />
-      <Sfx at={14} name="pop" volume={0.4} />
-      <Sfx at={founder} name="pop" volume={0.4} />
-      {cues.map((c, i) => (
-        <Sfx key={i} at={c} name="pop" volume={0.5} />
-      ))}
+      <Sfx at={founder} name="whoosh" volume={0.5} />
+      {steps.map((s, i) => <Sfx key={i} at={s} name="pop" volume={0.45} />)}
 
-      {/* duck dissolves into dashboard */}
-      <div style={{position: 'absolute', top: 120, left: 60, opacity: duckOut, filter: `blur(${(1 - duckOut) * 20}px)`}}>
-        <DuckCrop w={960} h={560} fx={0.52} fy={0.4} zoom={2.0} style={{borderRadius: 40, filter: 'brightness(0.75)'}} />
-      </div>
+      {/* GREEN SCREEN -> keyed dashboard set */}
+      <AbsoluteFill style={{opacity: 1 - gsOut}}>
+        <GreenScreen
+          at={founder - 6}
+          set={<DashboardSet />}
+          subject={
+            <AbsoluteFill>
+              <div style={{position: 'absolute', top: 640, left: -60, display: 'flex'}}>
+                <Character size={560} poses={[{at: 0, pose: 'wave'}, {at: founder, pose: 'present'}]} mood="happy" look={0.5} />
+              </div>
+              <div style={{position: 'absolute', top: 980, right: 60, width: 520}}>
+                <HeadlineStack align="left" size={64} lines={[{t: 'This applies', at: 6}, {t: 'to your product', at: 12}, {t: 'too.', at: 18, color: C.orange}]} />
+                <div style={{opacity: prog(f, founder + 4, 10), marginTop: 18}}>
+                  <Txt size={32} weight={700} color={C.dim} align="left">Founders & business owners: pixels alone won’t carry it.</Txt>
+                </div>
+              </div>
+              {/* B-ROLL OVERLAY: the team at work */}
+              {f >= founder + 24 ? (
+                <div style={{position: 'absolute', top: 170, right: 70}}>
+                  <BrollOverlay at={founder + 24} w={400} h={300} label="TEAM">
+                    <AbsoluteFill style={{background: '#232a38', alignItems: 'center'}}>
+                      <div style={{marginTop: 10}}><Character size={200} poses={[{at: 0, pose: 'type'}]} seed="broll" glow={C.orange} /></div>
+                      <div style={{position: 'absolute', bottom: -170, transform: 'scale(0.42)'}}><Desk /></div>
+                    </AbsoluteFill>
+                  </BrollOverlay>
+                </div>
+              ) : null}
+            </AbsoluteFill>
+          }
+        />
+      </AbsoluteFill>
 
-      <div
-        style={{
-          position: 'absolute',
-          top: 120,
-          left: 60,
-          width: 960,
-          height: 560,
-          borderRadius: 40,
-          background: '#0e0e10',
-          border: `2px solid ${C.line}`,
-          overflow: 'hidden',
-          opacity: dash,
-          transform: `scale(${0.92 + dash * 0.08})`,
-          boxShadow: '0 0 80px rgba(220,83,44,0.35)',
-        }}
-      >
-        <div style={{position: 'absolute', left: 0, top: 0, bottom: 0, width: 150, borderRight: `1px solid ${C.line}`, padding: 22}}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} style={{height: 34, borderRadius: 10, background: i === 0 ? C.orange : 'rgba(255,255,255,0.10)', marginBottom: 18, opacity: prog(frame, 20 + i * 4, 8)}} />
-          ))}
+      {/* GROWTH CURVE: users -> problem -> pixels -> code */}
+      <AbsoluteFill style={{opacity: curveIn}}>
+        <div style={{position: 'absolute', top: 170, left: 80, right: 80}}>
+          <HeadlineStack align="left" size={88} lines={[{t: 'You need a team', at: thinks}, {t: 'that thinks.', at: thinks + 8, color: C.orange}]} />
         </div>
-        <div style={{position: 'absolute', left: 180, right: 30, top: 28, display: 'flex', gap: 20}}>
-          {['Revenue', 'Users', 'Growth'].map((l, i) => (
-            <div key={l} style={{flex: 1, height: 130, borderRadius: 22, background: C.card, border: `1px solid ${C.line}`, padding: 18, opacity: prog(frame, 24 + i * 5, 10)}}>
-              <Txt size={24} weight={600} color={C.dim} align="left">{l}</Txt>
-              <Txt size={48} weight={900} align="left">{(KPI[i] * interpolate(frame, [26 + i * 5, 70], [0, 1], CL)).toFixed(i === 1 ? 1 : 0)}{['k', 'k', '%'][i]}</Txt>
-            </div>
-          ))}
+        <div style={{position: 'absolute', top: 640, left: 90}}>
+          <GrowthCurve p={p} w={900} h={640} labels={[{t: 'Users first', at: steps[0]}, {t: 'Problem first', at: steps[1]}, {t: 'Then pixels', at: steps[2]}, {t: 'Then code', at: steps[3]}]} />
         </div>
-        <div style={{position: 'absolute', left: 180, right: 30, top: 190, bottom: 28, borderRadius: 22, background: C.card, border: `1px solid ${C.line}`, display: 'flex', alignItems: 'flex-end', gap: 22, padding: 28}}>
-          {bars.map((b, i) => (
-            <div key={i} style={{flex: 1, height: `${b * prog(frame, 34 + i * 5, 20) * 100}%`, borderRadius: 12, background: i === bars.length - 1 ? C.orange : 'rgba(255,255,255,0.28)'}} />
-          ))}
-        </div>
-      </div>
-
-      {/* founders line */}
-      <div style={{position: 'absolute', top: 740, left: 0, right: 0}}>
-        <div style={{opacity: prog(frame, 6, 10), transform: `translateY(${(1 - prog(frame, 6, 10)) * 30}px)`}}>
-          <Txt size={104} weight={900}>THIS IS YOUR</Txt>
-          <Txt size={104} weight={900} color={C.orange} style={{textShadow: '0 0 50px rgba(220,83,44,0.8)'}}>PRODUCT TOO.</Txt>
-        </div>
-      </div>
-      <div style={{position: 'absolute', top: 1010, left: 0, right: 0, opacity: prog(frame, founder - 4, 10)}}>
-        <Txt size={40} weight={700} color={C.dim} style={{letterSpacing: 6}}>FOR FOUNDERS & BUSINESS OWNERS</Txt>
-      </div>
-
-      {/* 4-step stack */}
-      <div style={{position: 'absolute', top: 1090, left: 80, right: 80, display: 'flex', flexDirection: 'column', gap: 14}}>
-        {STEPS.map((s, i) => {
-          const p = pop(frame, fps, cues[i] - 2, 12);
-          return (
-            <div key={s.k} style={{height: 64, borderRadius: 18, background: frame >= cues[i] - 2 ? 'rgba(255,255,255,0.08)' : 'transparent', border: `2px solid ${frame >= cues[i] - 2 ? s.c : 'transparent'}`, display: 'flex', alignItems: 'center', gap: 22, padding: '0 28px', transform: `translateX(${(1 - p) * 140}px)`, opacity: p}}>
-              <Txt size={34} weight={900} color={s.c}>0{i + 1}</Txt>
-              <Txt size={42} weight={900} align="left">{s.t}</Txt>
-            </div>
-          );
-        })}
-      </div>
-      <div style={{display: 'none'}}>{W}</div>
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 };

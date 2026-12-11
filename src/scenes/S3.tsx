@@ -1,121 +1,69 @@
 import React from 'react';
-import {AbsoluteFill, interpolate, random, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, interpolate} from 'remotion';
 import {C} from '../theme';
-import {CL, Sfx, Txt, pop, prog, useCue} from '../fx';
+import {CL, EASE, Sfx, Txt, prog, useCue, useFrame} from '../fx';
+import {Character} from '../Character';
+import {DollyZoom, PaperCutout} from '../effects';
 
-const BOXES = [
-  {x: 90, y: 560, w: 360, h: 220, r: -4, c: '#1d1d20'},
-  {x: 510, y: 600, w: 460, h: 150, r: 3, c: C.orange},
-  {x: 130, y: 840, w: 300, h: 300, r: 6, c: '#26262a'},
-  {x: 480, y: 800, w: 240, h: 130, r: -7, c: '#3a0e0b'},
-  {x: 640, y: 960, w: 340, h: 200, r: 2, c: '#1d1d20'},
-  {x: 250, y: 1190, w: 520, h: 110, r: -2, c: '#26262a'},
-  {x: 800, y: 1220, w: 180, h: 140, r: 9, c: C.deepRed},
-];
+/** Scribbled first-design sketch for the paper cutouts. */
+const Sketch: React.FC<{seed: number}> = ({seed}) => (
+  <svg width="100%" height="100%" viewBox="0 0 300 380">
+    <rect x={30} y={30} width={240} height={50} rx={6} fill="none" stroke="#2b2f3a" strokeWidth={4} transform={`rotate(${seed % 2 ? 3 : -4} 150 55)`} />
+    <path d={`M40 120 Q${120 + seed * 10} 100 260 ${130 + seed * 4} M40 160 Q150 ${190 - seed * 6} 230 150`} stroke="#2b2f3a" strokeWidth={4} fill="none" />
+    <rect x={50} y={220} width={190} height={60} rx={14} fill="none" stroke={C.red} strokeWidth={5} transform={`rotate(${seed * 3 - 4} 140 250)`} />
+    <path d="M60 320 L250 300 M80 345 L200 340" stroke="#2b2f3a" strokeWidth={4} />
+    <text x={200} y={200} fontFamily="Poppins" fontWeight={800} fontSize={44} fill={C.red}>?</text>
+  </svg>
+);
 
-const LABELS = [
-  {x: 300, y: 520, t: 'gap: 11px'},
-  {x: 700, y: 560, t: 'x: 13.7'},
-  {x: 470, y: 760, t: 'off by 3px'},
-  {x: 820, y: 920, t: 'font? 5 sizes'},
-  {x: 120, y: 1160, t: 'not aligned'},
-];
-
-// Part 3: everyone starts messy
 export const S3: React.FC = () => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
+  const f = useFrame();
   const admire = useCue('admire');
+  const dolly = interpolate(f, [0, admire + 40], [0, 1], {...CL, easing: EASE});
 
-  const flick = (i: number) => (random(`fl${i}-${Math.floor(frame / 4)}`) > 0.35 ? 1 : 0.15);
-  // cursor path
-  const t = frame / 26;
-  const cx = 540 + Math.sin(t) * 360;
-  const cy = 900 + Math.sin(t * 1.7) * 250;
-  const tidy = prog(frame, admire + 14, 24);
+  const cut = [
+    {x: 40, y: 260, r: -9, at: 2},
+    {x: 720, y: 220, r: 8, at: 6},
+    {x: 30, y: 900, r: 6, at: 10},
+    {x: 740, y: 880, r: -7, at: 14},
+  ];
 
   return (
     <AbsoluteFill>
-      <Sfx at={0} name="whoosh" volume={0.4} />
-      {BOXES.map((_, i) => (
-        <Sfx key={i} at={8 + i * 6} name="pop" volume={0.22} />
-      ))}
-
-      <div style={{position: 'absolute', top: 150, left: 0, right: 0}}>
-        <div style={{opacity: prog(frame, 2, 10), transform: `translateY(${(1 - prog(frame, 2, 10)) * 40}px)`}}>
-          <Txt size={112} weight={900}>EVERYONE</Txt>
-          <Txt size={112} weight={900}>STARTS <span style={{color: C.orange}}>MESSY.</span></Txt>
-        </div>
-      </div>
-
-      {/* canvas */}
-      <div
-        style={{
-          position: 'absolute',
-          left: 50,
-          right: 50,
-          top: 470,
-          height: 940,
-          borderRadius: 36,
-          border: `2px solid ${C.line}`,
-          backgroundColor: 'rgba(10,10,12,0.82)',
-          backgroundImage: 'radial-gradient(rgba(255,255,255,0.14) 2px, transparent 2px)',
-          backgroundSize: '36px 36px',
-          overflow: 'hidden',
-          opacity: prog(frame, 4, 10),
-        }}
+      <Sfx at={2} name="pop" volume={0.4} />
+      <Sfx at={admire} name="whoosh" volume={0.4} />
+      <DollyZoom
+        p={dolly}
+        subject={
+          <AbsoluteFill>
+            <div style={{position: 'absolute', top: 560, left: 0, right: 0, display: 'flex', justifyContent: 'center'}}>
+              <Character size={480} poses={[{at: 0, pose: 'think'}, {at: admire + 6, pose: 'cheer'}]} mood={f < admire ? 'neutral' : 'happy'} look={Math.sin(f / 14) * 0.5} />
+            </div>
+          </AbsoluteFill>
+        }
       />
-
-      {BOXES.map((b, i) => {
-        const s = pop(frame, fps, 8 + i * 6, 12);
-        const rot = b.r * (1 - tidy);
-        const nx = interpolate(tidy, [0, 1], [b.x, 90 + (i % 2) * 450]);
-        const ny = interpolate(tidy, [0, 1], [b.y, 540 + Math.floor(i / 2) * 210]);
-        return (
-          <div
-            key={i}
-            style={{
-              position: 'absolute',
-              left: nx,
-              top: ny,
-              width: b.w,
-              height: b.h,
-              background: b.c,
-              borderRadius: 22,
-              border: '2px solid rgba(255,255,255,0.3)',
-              transform: `rotate(${rot}deg) scale(${s})`,
-              boxShadow: '0 18px 40px rgba(0,0,0,0.5)',
-            }}
-          >
-            <div style={{margin: 18, height: 14, width: '55%', background: 'rgba(255,255,255,0.35)', borderRadius: 7}} />
-            <div style={{margin: 18, height: 14, width: '35%', background: 'rgba(255,255,255,0.2)', borderRadius: 7}} />
-          </div>
-        );
-      })}
-
-      {/* red guides */}
-      {[0, 1, 2].map((i) => (
-        <div key={`gv${i}`} style={{position: 'absolute', top: 480, height: 920, left: 220 + i * 280 + Math.sin(frame / 9 + i) * 8, borderLeft: '3px dashed rgba(255,42,42,0.9)', opacity: flick(i) * (1 - tidy)}} />
-      ))}
-      {[0, 1].map((i) => (
-        <div key={`gh${i}`} style={{position: 'absolute', left: 60, right: 60, top: 780 + i * 300 + Math.cos(frame / 8 + i) * 8, borderTop: '3px dashed rgba(37,230,255,0.9)', opacity: flick(i + 5) * (1 - tidy)}} />
-      ))}
-
-      {LABELS.map((l, i) => (
-        <div key={i} style={{position: 'absolute', left: l.x, top: l.y, background: C.red, borderRadius: 12, padding: '6px 14px', opacity: flick(i + 9) * (1 - tidy), transform: `rotate(${(i % 2 ? 1 : -1) * 3}deg)`}}>
-          <Txt size={28} weight={800}>{l.t}</Txt>
+      {cut.map((c, i) => (
+        <div key={i} style={{position: 'absolute', left: c.x, top: c.y, opacity: 1 - prog(f, admire + 6, 10) * 0.6}}>
+          <PaperCutout at={c.at} rot={c.r} w={310} h={390} seed={`pc${i}`}>
+            <Sketch seed={i} />
+          </PaperCutout>
         </div>
       ))}
-
-      {/* cursor */}
-      <svg width="64" height="64" viewBox="0 0 24 24" style={{position: 'absolute', left: cx, top: cy, filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.7))', opacity: 1 - tidy}}>
-        <path d="M3 2l7 19 3-8 8-3z" fill="#fff" stroke="#000" strokeWidth="1.2" />
-      </svg>
-
-      {/* admire line */}
-      <div style={{position: 'absolute', top: 1440, left: 0, right: 0, opacity: prog(frame, admire - 6, 12) * (1 - prog(frame, admire + 60, 10)), transform: `translateY(${(1 - prog(frame, admire - 6, 12)) * 30}px)`}} />
-      <div style={{position: 'absolute', top: 120, left: 0, right: 0, opacity: prog(frame, admire + 18, 12)}}>
-        <Txt size={42} weight={700} color={C.orange} style={{letterSpacing: 6}}>★ EVEN THE BEST STARTED HERE</Txt>
+      {/* paper-cut title */}
+      <div style={{position: 'absolute', top: 120, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 18}}>
+        {['EVERYONE', 'STARTS'].map((w, i) => (
+          <PaperCutout key={w} at={4 + i * 5} rot={i ? 3 : -3} w={i ? 330 : 420} h={120} color={C.white} seed={`t${i}`}>
+            <Txt size={74} weight={900} color="#121722" style={{lineHeight: '120px'}}>{w}</Txt>
+          </PaperCutout>
+        ))}
+      </div>
+      <div style={{position: 'absolute', top: 250, left: 0, right: 0, display: 'flex', justifyContent: 'center'}}>
+        <PaperCutout at={14} rot={-2} w={480} h={150} color={C.orange} seed="messy">
+          <Txt size={110} weight={900} style={{lineHeight: '150px'}}>MESSY.</Txt>
+        </PaperCutout>
+      </div>
+      <div style={{position: 'absolute', top: 1260, left: 0, right: 0, opacity: prog(f, admire, 10), transform: `translateY(${(1 - prog(f, admire, 10)) * 30}px)`}}>
+        <Txt size={52} weight={700} color={C.dim}>Even the designers you admire.</Txt>
       </div>
     </AbsoluteFill>
   );
