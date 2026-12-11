@@ -39,6 +39,8 @@ export const useCue = (key: string) => {
 };
 
 /* ---------- animation helpers ---------- */
+/** Frame relative to the current Sequence (scene-local). */
+export const useFrame = () => useCurrentFrame();
 export const CL = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 export const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 
